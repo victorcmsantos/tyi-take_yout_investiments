@@ -268,6 +268,9 @@ function CategoryList({ categories, openCat, setOpenCat }) {
   )
 }
 
+// '2026-08-19' -> '19/08'
+const brDay = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '')
+
 function VisaoGeral({ data, monthRef, openCat, setOpenCat }) {
   const spend = data.spend || {}
   const accounts = data.accounts || {}
@@ -337,8 +340,8 @@ function VisaoGeral({ data, monthRef, openCat, setOpenCat }) {
 
       <article className="fin2-card fin2-limits">
         <span className="fin2-kicker">Cartões{cardsOpen ? <em className="fin2-badge-partial">PARCIAL</em> : null}</span>
-        <div className="fin2-bignum">{formatCurrencyBRL(buckets.cartao)}</div>
-        <small className="fin2-muted">{cardsOpen ? '⚠ fatura em aberto · parcial (incompleto)' : 'gasto no mês'}</small>
+        <div className="fin2-bignum">{formatCurrencyBRL(accounts.credit_open_total ?? buckets.cartao)}</div>
+        <small className="fin2-muted">{cardsOpen ? '⚠ faturas em aberto · parcial (ainda em formação)' : 'faturas do mês'}</small>
         <ul className="fin2-acc-list">
           {(accounts.credit || []).map((c, i) => (
             <li key={i}>
@@ -347,7 +350,7 @@ function VisaoGeral({ data, monthRef, openCat, setOpenCat }) {
                 <strong>{c.name}{c.level ? <em className="fin2-card-level">{c.level}</em> : null}</strong>
                 <small>•••• {c.last4}{c.additional_cards?.length ? ` · ${c.additional_cards.length} adicionais` : ''}</small>
               </div>
-              <span className="fin2-acc-val">{formatCurrencyBRL(c.spent)}<small className="fin2-muted">{c.invoice_closed ? 'gasto' : 'parcial'}</small></span>
+              <span className="fin2-acc-val">{formatCurrencyBRL(c.spent)}<small className="fin2-muted">{c.invoice_paid ? 'nova fatura' : c.invoice_closed ? 'gasto' : 'parcial'}</small></span>
             </li>
           ))}
         </ul>
@@ -447,14 +450,16 @@ function CartoesTab({ data, onRefetch }) {
               <div className="fin2-cardbig-head">
                 {c.logo ? <img src={c.logo} alt="" /> : <span className="fin2-acc-dot" />}
                 <div>
-                  <strong>{c.name}{c.level ? <em className="fin2-card-level">{c.level}</em> : null}{!c.invoice_closed && c.spent > 0 ? <em className="fin2-badge-partial">PARCIAL</em> : null}</strong>
+                  <strong>{c.name}{c.level ? <em className="fin2-card-level">{c.level}</em> : null}{c.invoice_paid ? <em className="fin2-badge-paid">FATURA PAGA</em> : !c.invoice_closed && c.spent > 0 ? <em className="fin2-badge-partial">PARCIAL</em> : null}</strong>
                   <small>{c.brand} · •••• {c.last4}</small>
                 </div>
                 <span className="fin2-cardbig-chevron">{isOpen ? '⌄' : '›'}</span>
               </div>
               <div className={`fin2-bignum${!c.invoice_closed && c.spent > 0 ? ' fin2-bignum-partial' : ''}`}>{formatCurrencyBRL(c.spent)}</div>
               <small className="fin2-muted">
-                {c.invoice_closed ? 'fatura fechada' : '⚠ parcial · fatura ainda em aberto (o banco ainda não fechou o ciclo)'}
+                {c.invoice_paid
+                  ? `✓ fatura do mês paga (${formatCurrencyBRL(c.paid_amount)}${c.paid_date ? ' em ' + brDay(c.paid_date) : ''}) · valor acima = nova fatura${c.cycle_start ? ', desde ' + brDay(c.cycle_start) : ''}`
+                  : c.invoice_closed ? 'fatura fechada' : '⚠ parcial · fatura ainda em aberto (o banco ainda não fechou o ciclo)'}
                 {c.due_date ? ` · vence ${c.due_date.split('-').reverse().join('/')}` : ''}
                 {' · '}{c.transactions?.length || 0} compras · toque para ver
               </small>

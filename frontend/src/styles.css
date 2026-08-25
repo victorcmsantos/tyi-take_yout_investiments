@@ -5760,6 +5760,12 @@ html[data-theme='dark'] .asset-table tbody tr:hover .sticky-col-ticker {
   vertical-align: middle;
 }
 .fin2-bignum-partial { color: #ffb84d; }
+.fin2-badge-paid {
+  display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 6px;
+  font-size: 10px; font-weight: 800; font-style: normal; letter-spacing: 0.04em;
+  color: var(--fin-green, #3ecf8e); background: rgba(62,207,142,0.13);
+  border: 1px solid rgba(62,207,142,0.42); vertical-align: middle;
+}
 .fin2-tx-editor-rec {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin-top: 10px; padding-top: 10px;

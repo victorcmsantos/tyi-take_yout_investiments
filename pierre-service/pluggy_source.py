@@ -24,6 +24,7 @@ import logging
 import os
 import threading
 import time
+import unicodedata
 from datetime import datetime
 
 import inter_api
@@ -40,6 +41,11 @@ _KNOWN_ICONS = {
     "mercado pago": _ICON(206),
     "bradesco": _ICON(203),
 }
+
+def _norm(text):
+    """Minúsculas sem acento, para casar nomes de banco/cartão em descrições."""
+    return unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode().lower()
+
 
 # Categorias que o cashflow trata como neutras — subvariantes colapsam na mãe.
 _COLLAPSE_PREFIXES = (
@@ -111,9 +117,7 @@ def _guess_label(accounts):
 
 
 def _icon_for(label, fallback=None):
-    import unicodedata
-
-    key = unicodedata.normalize("NFKD", str(label or "")).encode("ascii", "ignore").decode().lower()
+    key = _norm(label)
     for needle, url in _KNOWN_ICONS.items():
         if needle in key:
             return url
@@ -137,6 +141,39 @@ def _translate_category(tx):
             name = prefix
             break
     return _CATEGORY_FIXUPS.get(name, name)
+
+
+# Quitação de fatura paga de FORA do banco emissor (PIX/boleto para o cartão).
+# A Pluggy categoriza esse débito pelo recebedor ("Serviços" no caso do Mercado
+# Pago, "Transferência - Boleto bancário" no boleto do Santander), então ele
+# entrava como despesa comum e o gasto era contado DUAS vezes: uma na fatura
+# (bucket Cartão) e outra na conta. Reclassificamos como "Pagamento de cartão de
+# crédito" — categoria que o cashflow e o _spend_by_category já neutralizam —
+# quando a descrição cita um cartão conectado. O débito automático do próprio
+# banco (Itaú/Santander) já vem com a categoria certa e não passa por aqui.
+CARD_SETTLEMENT_CATEGORY = "Pagamento de cartão de crédito"
+# Nomes curtos demais casariam qualquer descrição (o cartão do Nubank chama-se
+# "gold"), então só nomes com pelo menos esse tamanho viram gatilho.
+_CARD_NAME_MIN_LEN = 8
+
+
+def _card_settlement_needles(accounts):
+    """Nomes normalizados dos cartões conectados que servem de gatilho, mais os
+    de PLUGGY_CARD_PAYMENT_KEYWORDS (para um recebedor cujo nome não bate com o
+    do cartão)."""
+    needles = {_norm(a.get("name")) for a in accounts if a.get("type") == "CREDIT"}
+    needles |= {_norm(part) for part in (os.getenv("PLUGGY_CARD_PAYMENT_KEYWORDS") or "").split(",")}
+    return {n for n in needles if len(n) >= _CARD_NAME_MIN_LEN}
+
+
+def _mark_card_settlement(item, needles):
+    """Marca (in-place) um débito de conta que é quitação de fatura."""
+    if not needles or item.get("category") == CARD_SETTLEMENT_CATEGORY:
+        return item
+    text = _norm(item.get("description")) + " " + _norm(item.get("merchant"))
+    if any(n in text for n in needles):
+        item["category"] = CARD_SETTLEMENT_CATEGORY
+    return item
 
 
 # --- contas ---------------------------------------------------------------------
@@ -259,6 +296,9 @@ def _tx_item(t, account, group_name, transaction_type):
 
 def get_transactions(start_date=None, end_date=None, account_type=None, fmt="structured"):
     accounts = _raw_accounts()
+    # Gatilhos vêm da lista COMPLETA: o pedido do ciclo filtra account_type=CREDIT
+    # e o do extrato, BANK — os cartões precisam ser conhecidos nos dois casos.
+    settlement_needles = _card_settlement_needles(accounts)
     if account_type:
         accounts = [a for a in accounts if a.get("type") == account_type]
 
@@ -300,6 +340,7 @@ def get_transactions(start_date=None, end_date=None, account_type=None, fmt="str
                     group["received"].append(item)
                     total_received += item["amount"]
                 else:
+                    _mark_card_settlement(item, settlement_needles)
                     group["bank_transfer"].append(item)
                     total_transfer += item["amount"]
                     total_spent += item["amount"]
@@ -328,6 +369,7 @@ def get_transactions(start_date=None, end_date=None, account_type=None, fmt="str
                     total_received += item["amount"]
                 else:
                     item["transaction_type"] = "bank_transfer"
+                    _mark_card_settlement(item, settlement_needles)
                     group["bank_transfer"].append(item)
                     total_transfer += item["amount"]
                     total_spent += item["amount"]

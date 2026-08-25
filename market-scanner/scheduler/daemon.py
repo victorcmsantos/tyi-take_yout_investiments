@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from threading import Condition, Event, Lock, Thread
@@ -17,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from collector.brapi_client import BRAPIClient
 from collector.ticker_provider import B3ListedTicker, B3TickerProvider
+from config.b3_symbols import is_b3_ticker
 from config.settings import AppSettings
 from database.db import (
     has_backend_assets_table,
@@ -661,7 +661,7 @@ class MarketScannerDaemon:
                 continue
             base = normalized.removesuffix(".SA")
             record = by_yahoo.get(normalized) or by_ticker.get(base)
-            if record is None and re.fullmatch(r"[A-Z]{4}\d{1,2}[A-Z]?", base):
+            if record is None and is_b3_ticker(base):
                 record = B3ListedTicker(
                     ticker=base,
                     yahoo_symbol=f"{base}.SA",
@@ -691,7 +691,7 @@ class MarketScannerDaemon:
             return ""
         if raw.endswith(".SA"):
             return raw
-        if re.fullmatch(r"[A-Z]{4}\d{1,2}[A-Z]?", raw):
+        if is_b3_ticker(raw):
             return f"{raw}.SA"
         return raw
 

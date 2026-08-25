@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import io
 import json
-import re
 import zipfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
@@ -14,6 +13,7 @@ from urllib.request import Request, urlopen
 
 from loguru import logger
 
+from config.b3_symbols import is_b3_issuer, is_b3_ticker
 from config.settings import AppSettings
 
 
@@ -179,7 +179,7 @@ class B3TickerProvider:
                 if (
                     row.get("type") == "1"
                     and row.get("status") == "A"
-                    and re.fullmatch(r"[A-Z]{4}", issuer)
+                    and is_b3_issuer(issuer)
                 ):
                     issuers.append(
                         B3Issuer(
@@ -257,7 +257,7 @@ class B3TickerProvider:
             return None
         if any(exclusion in spec for exclusion in self.STOCK_SPEC_EXCLUSIONS):
             return None
-        if not re.fullmatch(r"[A-Z]{4}\d{1,2}[A-Z]?", ticker):
+        if not is_b3_ticker(ticker):
             return None
         return B3ListedTicker(
             ticker=ticker,

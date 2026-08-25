@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -14,6 +13,7 @@ from sqlalchemy import create_engine, desc, event, func, select, text, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, sessionmaker
 
+from config.b3_symbols import is_b3_ticker
 from config.settings import AppSettings, TradeLevelSettings
 from database.models import Base, Metric, Price, Signal, TickerCatalog, Trade
 from database.trade_rules import candle_is_after_entry
@@ -35,7 +35,7 @@ def _ticker_symbol_candidates(symbol: str) -> list[str]:
         base = value.removesuffix(".SA")
         if base:
             candidates.append(base)
-    elif re.fullmatch(r"[A-Z]{4}\d{1,2}[A-Z]?", value):
+    elif is_b3_ticker(value):
         candidates.append(f"{value}.SA")
     deduped: list[str] = []
     for item in candidates:
@@ -288,7 +288,7 @@ def list_backend_br_asset_symbols(session: Session) -> list[str]:
         if not raw:
             continue
         base = raw.removesuffix(".SA")
-        if not re.fullmatch(r"[A-Z]{4}\d{1,2}[A-Z]?", base):
+        if not is_b3_ticker(base):
             continue
         yahoo_symbol = f"{base}.SA"
         if yahoo_symbol in seen:

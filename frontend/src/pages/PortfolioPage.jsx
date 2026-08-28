@@ -10,6 +10,20 @@ import { formatCurrencyBRL, formatQuantity } from '../formatters'
 import Trend from '../components/Trend'
 import { emitAppToast } from '../toast'
 
+function stakingTooltip(item) {
+  const staking = item?.staking
+  if (!staking) return ''
+  const base = String(item?.ticker || '').split('-')[0] || 'unidades'
+  const qty = formatQuantity(staking.reward_qty, { maxDigits: 8, fallback: '0' })
+  const value = formatCurrencyBRL(staking.reward_value || 0)
+  const apy = Number(staking.apy_pct || 0).toFixed(2)
+  // Projecao: o valor real so e conhecido na conferencia manual (a corretora
+  // nao expoe staking por API). Deixar a data da ancora visivel evita que um
+  // numero estimado passe por medido.
+  const anchor = staking.anchor_at ? ` | estimado desde ${staking.anchor_at}` : ''
+  return `Recompensa de staking: +${qty} ${base} (${value}) | ${apy}% a.a.${anchor}`
+}
+
 const CATEGORY_META = [
   { key: 'br_stocks', label: 'Acoes BR' },
   { key: 'us_stocks', label: 'Acoes US' },
@@ -548,7 +562,16 @@ function PortfolioPage({ selectedPortfolioIds }) {
                               </div>
                             </td>
                             <td>{item.name}</td>
-                            <td>{formatQuantity(item.shares, { maxDigits: quantityDigitsByCategory(meta.key), fallback: '0' })}</td>
+                            <td>
+                              <div className="qty-cell">
+                                <span>{formatQuantity(item.shares, { maxDigits: quantityDigitsByCategory(meta.key), fallback: '0' })}</span>
+                                {item.staking ? (
+                                  <small className="staking-badge" title={stakingTooltip(item)}>
+                                    {`+${formatQuantity(item.staking.reward_qty, { maxDigits: 4, fallback: '0' })} staking`}
+                                  </small>
+                                ) : null}
+                              </div>
+                            </td>
                             <td>{money(item.price)}</td>
                             <td>{money(item.avg_price)}</td>
                             <td>{money(item.invested_value)}</td>

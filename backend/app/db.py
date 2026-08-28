@@ -527,6 +527,33 @@ def ensure_schema_upgrades():
         db.execute("ALTER TABLE incomes ADD COLUMN portfolio_id INTEGER")
     db.execute("UPDATE incomes SET portfolio_id = 1 WHERE portfolio_id IS NULL")
 
+    # Staking: a quantidade alocada some da custodia negociavel da corretora e nao
+    # e exposta por nenhuma API publica, mas a recompensa rende e vale de verdade.
+    # Guardamos principal + taxa e projetamos a recompensa na leitura, ancorados
+    # na ultima conferencia manual (ver services/staking.py).
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS staking_positions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          portfolio_id INTEGER NOT NULL,
+          ticker TEXT NOT NULL,
+          provider TEXT NOT NULL DEFAULT '',
+          principal REAL NOT NULL CHECK(principal > 0),
+          apy REAL NOT NULL DEFAULT 0,
+          anchor_qty REAL NOT NULL DEFAULT 0,
+          anchor_at TEXT NOT NULL,
+          start_date TEXT,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(portfolio_id, ticker, provider)
+        )
+        """
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_staking_positions_portfolio "
+        "ON staking_positions (portfolio_id)"
+    )
+
     asset_cols = [row["name"] for row in db.execute("PRAGMA table_info(assets)").fetchall()]
     if "variation_7d" not in asset_cols:
         db.execute("ALTER TABLE assets ADD COLUMN variation_7d REAL NOT NULL DEFAULT 0")

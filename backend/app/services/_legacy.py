@@ -4168,6 +4168,18 @@ def get_sectors_summary():
 
     return portfolio_services.get_sectors_summary()
 
+def _staking_rewards_by_ticker(portfolio_ids):
+    """Recompensas de staking acumuladas por ticker. Falha silenciosa: staking e
+    um enriquecimento da posicao, nunca motivo pra derrubar a carteira inteira."""
+    try:
+        from . import staking as staking_services
+
+        return staking_services.get_staking_rewards(portfolio_ids)
+    except Exception:  # pragma: no cover - defensivo
+        _get_app_logger().exception("Falha ao calcular recompensas de staking")
+        return {}
+
+
 def get_portfolio_snapshot(portfolio_ids, sort_by: str = "name", sort_dir: str = "asc"):
     pids = normalize_portfolio_ids(portfolio_ids)
     placeholders = ",".join(["?"] * len(pids))
@@ -4214,8 +4226,28 @@ def get_portfolio_snapshot(portfolio_ids, sort_by: str = "name", sort_dir: str =
     incomes_3m = 0.0
     incomes_12m = 0.0
 
+    # Recompensa de staking nao existe como transacao (a corretora nao expoe o
+    # saldo em staking em API alguma): entra aqui como quantidade projetada.
+    staking_rewards = _staking_rewards_by_ticker(pids)
+
     for row in rows:
         item = dict(row)
+        staking_meta = None
+        staking = staking_rewards.get(str(item["ticker"]).strip().upper())
+        if staking and staking.get("reward_qty", 0.0) > 0:
+            reward_qty = float(staking["reward_qty"])
+            item["shares"] = item["shares"] + reward_qty
+            item["value"] = item["price"] * item["shares"]
+            staking_meta = {
+                "principal": round(float(staking.get("principal", 0.0)), 8),
+                "apy_pct": round(float(staking.get("apy", 0.0)) * 100, 4),
+                "reward_qty": round(reward_qty, 8),
+                "reward_value": round(reward_qty * item["price"], 2),
+                "anchor_qty": round(float(staking.get("anchor_qty", 0.0)), 8),
+                "anchor_at": staking.get("anchor_at"),
+                "provider": staking.get("provider", ""),
+                "estimated": True,
+            }
         total += item["value"]
         monthly_dividends += item["value"] * (item["dy"] / 100) / 12
         positions.append(
@@ -4228,6 +4260,7 @@ def get_portfolio_snapshot(portfolio_ids, sort_by: str = "name", sort_dir: str =
                 "price": item["price"],
                 "value": item["value"],
                 "market_data": _market_data_meta_from_asset(item),
+                "staking": staking_meta,
             }
         )
 

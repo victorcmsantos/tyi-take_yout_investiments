@@ -103,8 +103,16 @@ def _ym_diff(a, b):
 def _is_bill_payment(it):
     """True when a credit on the card is the SETTLEMENT of a previous statement
     (the bank debiting the bill), as opposed to an estorno / crédito concedido —
-    which is a real reduction of the current invoice."""
-    return "pagamento" in _norm(it.get("category")) + " " + _norm(it.get("description"))
+    which is a real reduction of the current invoice.
+
+    Desde ago/2026 o Santander manda a quitação como "DEB. AUTOM. DE FATURA EM
+    C/C" (categoria "Transferência - Mesma instituição"), sem a palavra
+    "pagamento" — por isso também vale qualquer crédito que cite a fatura e não
+    seja estorno."""
+    desc = _norm(it.get("description"))
+    if "pagamento" in _norm(it.get("category")) + " " + desc:
+        return True
+    return "fatura" in desc and "estorno" not in desc
 
 
 def _plastic(last4):

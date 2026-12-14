@@ -88,5 +88,23 @@ class CacheTest(unittest.TestCase):
                 pierre.get_balance()
 
 
+class BillPaymentTest(unittest.TestCase):
+    def test_settlements_are_not_refunds(self):
+        import overview
+
+        cases = [
+            ("DEB. AUTOM. DE FATURA EM C/C", "Transferência - Mesma instituição", True),  # Santander
+            ("Pagamento recebido", "Pagamento de cartão de crédito", True),
+            ("PAGAMENTO DEBITO AUTOMATICO", "Transferência - Mesma instituição", True),  # Itaú
+            ("PAGTO. POR DEB EM C/C", "Pagamento de cartão de crédito", True),  # Bradesco
+            ("ESTORNO AUTOMATICO MULTA", "Cashback", False),
+            ("ESTORNO FATURA ANTERIOR", "Cashback", False),
+            ("MERCADOLIVRE*MERCADOLIVRE", "Compras online", False),
+        ]
+        for desc, cat, expected in cases:
+            with self.subTest(desc=desc):
+                self.assertEqual(overview._is_bill_payment({"description": desc, "category": cat}), expected)
+
+
 if __name__ == "__main__":
     unittest.main()

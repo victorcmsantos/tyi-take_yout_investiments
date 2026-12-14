@@ -2825,6 +2825,23 @@ def charts_ticker_summary():
     return _json_ok(get_monthly_ticker_summary(portfolio_ids, months=months))
 
 
+@api_bp.route("/comparador/series", methods=["GET"])
+def comparador_series():
+    from .services.comparator import ComparatorError, get_comparison_series
+
+    try:
+        return _json_ok(get_comparison_series(request.args.get("symbol", "")))
+    except ComparatorError as exc:
+        return _json_error(str(exc), exc.status)
+
+
+@api_bp.route("/comparador/search", methods=["GET"])
+def comparador_search():
+    from .services.comparator import search_symbols
+
+    return _json_ok(search_symbols(request.args.get("q", "")))
+
+
 @api_bp.route("/charts/variable-income-value-daily", methods=["GET"])
 def charts_variable_income_value_daily():
     portfolio_ids = _selected_portfolio_ids_from_request()

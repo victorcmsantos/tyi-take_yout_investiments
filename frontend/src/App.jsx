@@ -34,6 +34,7 @@ const ScannerMetricsLabPage = lazy(() => import('./pages/ScannerMetricsLabPage')
 const SwingTradePage = lazy(() => import('./pages/SwingTradePage'))
 const SyncHealthPage = lazy(() => import('./pages/SyncHealthPage'))
 const FinancasPage = lazy(() => import('./pages/FinancasPage'))
+const ComparePage = lazy(() => import('./pages/ComparePage'))
 
 function RouteFallback({ title = 'Carregando pagina...' }) {
   return (
@@ -306,6 +307,7 @@ function App({ themeMode, onToggleTheme }) {
     '/carteira': 'Renda Variavel',
     '/renda-fixa': 'Renda Fixa',
     '/graficos': 'Graficos',
+    '/comparador': 'Comparador',
     '/nova': 'Nova transacao',
     '/novo': 'Novo provento',
     '/carteiras': 'Carteiras',
@@ -358,6 +360,7 @@ function App({ themeMode, onToggleTheme }) {
         items: [
           { to: '/', label: 'Dashboard' },
           { to: '/graficos', label: 'Graficos' },
+          { to: '/comparador', label: 'Comparador' },
         ],
       },
       {
@@ -589,6 +592,10 @@ function App({ themeMode, onToggleTheme }) {
               <Route
                 path="/graficos"
                 element={isAdminUser ? <Navigate to="/admin" replace /> : <ChartsPage selectedPortfolioIds={selectedPortfolioIds} />}
+              />
+              <Route
+                path="/comparador"
+                element={isAdminUser ? <Navigate to="/admin" replace /> : <ComparePage />}
               />
               <Route
                 path="/ativo/:ticker"

@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile
     image: invest-portal-backend
     container_name: backend
+    restart: unless-stopped
     networks:
       - invest-net
     environment:
@@ -70,6 +71,7 @@ services:
         VITE_OPENCLAW_ENRICHMENT_STALE_DAYS: "${VITE_OPENCLAW_ENRICHMENT_STALE_DAYS:-3}"
     image: invest-portal-frontend
     container_name: frontend
+    restart: unless-stopped
     networks:
       - invest-net
     ports:
